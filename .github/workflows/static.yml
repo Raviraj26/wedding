@@ -1,0 +1,46 @@
+name: Publish wedding invitations
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check and unpack the public invitations
+        run: |
+          sha256sum --check --strict SHA256SUMS
+          mkdir public
+          unzip -q invitation.zip -d public
+          unzip -q kankotris.zip -d public
+          for family in bride groom; do
+            test -s public/$family/index.html
+            test -s public/$family/gu.html
+            test -s public/cards/$family-en.pdf
+            test -s public/cards/$family-gu.pdf
+          done
+          test -s public/assets/audio/prelude.mp3
+          test -s public/assets/audio/celebration.mp3
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: public
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
